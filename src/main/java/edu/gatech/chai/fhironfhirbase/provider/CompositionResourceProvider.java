@@ -83,6 +83,8 @@ import ca.uhn.fhir.rest.param.TokenParam;
 import ca.uhn.fhir.rest.param.UriParam;
 import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
 import ca.uhn.fhir.util.OperationOutcomeUtil;
+import edu.gatech.chai.MDI.model.resource.MessageHeaderDCR;
+import edu.gatech.chai.MDI.model.resource.util.CommonUtil;
 import edu.gatech.chai.fhironfhirbase.model.USCorePatient;
 import edu.gatech.chai.fhironfhirbase.utilities.ExtensionUtil;
 import edu.gatech.chai.fhironfhirbase.utilities.MdiProfileUtil;
@@ -1246,8 +1248,13 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 		} else {
 			// Ceate MessageHeader
 			UrlType endpoint = new UrlType(OperationUtil.myHostUrl());
+			messageHeader = new MessageHeaderDCR();
 			MessageSourceComponent source = new MessageSourceComponent(endpoint);
-			messageHeader = new MessageHeader(MdiProfileUtil.DCR_REPORT_EVENT, source);
+			CodeableConcept reasonCode = new CodeableConcept().addCoding(new Coding(CommonUtil.deathCertificateReviewValuesetURL, "CREM_C_REQ", "Cremation Clearance Request"));
+			messageHeader.setSource(source);
+			messageHeader.setReason(reasonCode);
+			// messageHeader = new MessageHeader(MdiProfileUtil.DCR_REPORT_EVENT, source);
+			// messageHeader = new MessageHeaderDCR(focusId, reasonCode, null);
 			messageHeader.setId(new IdType(MessageHeaderResourceProvider.getType(), UUID.randomUUID().toString()));
 			messageHeader.addFocus(new Reference(focusId));
 		}
@@ -1724,7 +1731,7 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 		OperationOutcome outcome = new OperationOutcome();
 
 		boolean saveIt = false;
-		if (thePersist != null && !thePersist.isEmpty() && thePersist.getValue()) {
+		if (thePersist != null && !thePersist.isEmpty() && thePersist.getValue().equals(Boolean.TRUE)) {
 			saveIt = true;
 		}
 
@@ -1736,8 +1743,7 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 						(new CodeableConcept()).setText("id is required. We do not support getting all documents"));
 				throw new UnprocessableEntityException(FhirContext.forR4(), outcome);
 			} else {
-				String compositionId = null;
-				compositionId = theIdUri.getValue();
+				String compositionId = theIdUri.getValue();
 				if (compositionId.startsWith("http")) {
 					// We do not support the external composition.
 					outcome.addIssue().setSeverity(IssueSeverity.WARNING).setDetails(
@@ -1949,7 +1955,9 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 		}
 
 		retBundle.setEntry(bundleEntries);
-		retBundle.setId(UUID.randomUUID().toString());
+		if (retBundle.getId().isEmpty()) {
+			retBundle.setId(UUID.randomUUID().toString());
+		}
 
 		Identifier bundleIdentifier = new Identifier();
 		List<Extension> trackingNumExts = composition
