@@ -276,7 +276,7 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 		if (theIncludes != null && theIncludes.contains(new Include("Composition:subject"))) {
 			selectStatement += ", p.resource as subject ";
 			fromStatement += " join patient p on comp.resource->'subject'->>'reference' = concat('Patient/', p.resource->>'id') ";
-		} 
+		}
 
 		String whereStatement = "WHERE ";
 		for (TokenParam theComposition : theCompositionIds.getValuesAsQueryTokens()) {
@@ -341,15 +341,17 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 		List<String> withStatements = new ArrayList<String>();
 
 		List<String> withCompWhereParameters = new ArrayList<String>();
-		// String withCompSelectStatement = "SELECT DISTINCT comp.id, comp.resource, comp.resource->'subject'->>'reference' as subject_ref";
+		// String withCompSelectStatement = "SELECT DISTINCT comp.id, comp.resource,
+		// comp.resource->'subject'->>'reference' as subject_ref";
 		String withCompFromStatement = getTableName() + " comp ";
 
 		// Set up join statements.
 		// if (theSubjects != null || thePatients != null) {
-		// 	// join patient and composition subject tables
-		// 	if (!fromStatement.contains(" p ")) {
-		// 		fromStatement += " join patient p on comp.resource->'subject'->>'reference' = concat('Patient/', p.resource->>'id')";
-		// 	}
+		// // join patient and composition subject tables
+		// if (!fromStatement.contains(" p ")) {
+		// fromStatement += " join patient p on comp.resource->'subject'->>'reference' =
+		// concat('Patient/', p.resource->>'id')";
+		// }
 		// }
 
 		// boolean returnAll = true;
@@ -372,13 +374,14 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 			}
 
 			myWhereStatement = myWhereStatement.substring(0, myWhereStatement.length() - 5);
-			
+
 			withStatements.add("filtered_patients AS (" + //
-					"    SELECT DISTINCT p.id " + 
+					"    SELECT DISTINCT p.id " +
 					updatedFromStatement + " " +
 					myWhereStatement + ")");
 
-			withCompWhereParameters.add("EXISTS ( SELECT 1 FROM filtered_patients fp WHERE comp.resource->'subject'->>'reference' = 'Patient/' || fp.id)");
+			withCompWhereParameters.add(
+					"EXISTS ( SELECT 1 FROM filtered_patients fp WHERE comp.resource->'subject'->>'reference' = 'Patient/' || fp.id)");
 			// returnAll = false;
 		}
 
@@ -402,17 +405,22 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 				}
 			}
 
-			withStatements.add("filtered_dl_locations AS (" + 
-					"    SELECT DISTINCT l.id" + 
-					"    FROM location l" + 
+			withStatements.add("filtered_dl_locations AS (" +
+					"    SELECT DISTINCT l.id" +
+					"    FROM location l" +
 					"    WHERE " + districtOrWhere + ")");
 
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections", "comp.resource->'section'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings", "sections->'code'->'coding'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries", "sections->'entry'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections",
+					"comp.resource->'section'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings",
+					"sections->'code'->'coding'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries",
+					"sections->'entry'");
 
-			withCompWhereParameters.add("codings @> '{\"code\": \"circumstances\", \"system\": \"" + MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
-			withCompWhereParameters.add("EXISTS (SELECT 1 FROM filtered_dl_locations fdll WHERE entries->>'reference' = 'Location/' || fdll.id)");
+			withCompWhereParameters.add("codings @> '{\"code\": \"circumstances\", \"system\": \""
+					+ MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
+			withCompWhereParameters.add(
+					"EXISTS (SELECT 1 FROM filtered_dl_locations fdll WHERE entries->>'reference' = 'Location/' || fdll.id)");
 
 		}
 
@@ -427,25 +435,30 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 
 			// we want manner of death observation. So, check the code of Observations and
 			// choose one for manner of death.
-			withStatements.add("filtered_pdd_observations AS (" + 
-					"    SELECT DISTINCT o.id" + 
-					"    FROM observation o" + 
+			withStatements.add("filtered_pdd_observations AS (" +
+					"    SELECT DISTINCT o.id" +
+					"    FROM observation o" +
 					"         CROSS JOIN LATERAL jsonb_array_elements(o.resource->'component') component" +
 					"         CROSS JOIN LATERAL jsonb_array_elements(component->'code'->'coding') component_codings" +
-					"    WHERE EXISTS (" + 
-					"        SELECT 1" + 
-					"        FROM jsonb_array_elements(o.resource->'code'->'coding') c" + 
-					"        WHERE c @> '{\"system\": \"http://loinc.org\", \"code\": \"81956-5\"}'::jsonb" + 
-					"          ) AND (" + "component_codings @> '{\"system\": \"http://loinc.org\", \"code\": \"80616-6\"}'::jsonb" +
+					"    WHERE EXISTS (" +
+					"        SELECT 1" +
+					"        FROM jsonb_array_elements(o.resource->'code'->'coding') c" +
+					"        WHERE c @> '{\"system\": \"http://loinc.org\", \"code\": \"81956-5\"}'::jsonb" +
+					"          ) AND ("
+					+ "component_codings @> '{\"system\": \"http://loinc.org\", \"code\": \"80616-6\"}'::jsonb" +
 					"          } AND (" + myStatement + "))");
 
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections",
+					"comp.resource->'section'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings",
+					"sections->'code'->'coding'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries",
+					"sections->'entry'");
 
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections", "comp.resource->'section'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings", "sections->'code'->'coding'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries", "sections->'entry'");
-			
-			withCompWhereParameters.add("codings @> '{\"code\": \"jurisdiction\", \"system\": \"" + MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
-			withCompWhereParameters.add("EXISTS (SELECT 1 FROM filtered_pdd_observations fddo WHERE entries->>'reference' = 'Observation/' || fddo.id)");
+			withCompWhereParameters.add("codings @> '{\"code\": \"jurisdiction\", \"system\": \""
+					+ MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
+			withCompWhereParameters.add(
+					"EXISTS (SELECT 1 FROM filtered_pdd_observations fddo WHERE entries->>'reference' = 'Observation/' || fddo.id)");
 		}
 
 		if (theDeathDate != null) {
@@ -453,7 +466,7 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 
 			// where value of input dates.
 			for (DateParam dateParam : theDeathDate.getValuesAsQueryTokens()) {
-				myStatement +=(constructDateWhereParameter(dateParam, "o", "valueDateTime")) + " AND ";
+				myStatement += (constructDateWhereParameter(dateParam, "o", "valueDateTime")) + " AND ";
 			}
 
 			myStatement = myStatement.substring(0, myStatement.length() - 5);
@@ -469,16 +482,22 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 					"        WHERE c @> '{\"system\": \"http://loinc.org\", \"code\": \"81956-5\"}'::jsonb" + //
 					"    ) AND (" + myStatement + "))");
 
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections", "comp.resource->'section'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings", "sections->'code'->'coding'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries", "sections->'entry'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections",
+					"comp.resource->'section'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings",
+					"sections->'code'->'coding'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries",
+					"sections->'entry'");
 
-			withCompWhereParameters.add("codings @> '{\"code\": \"jurisdiction\", \"system\": \"" + MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
-			withCompWhereParameters.add("EXISTS (SELECT 1 FROM filtered_dd_observations fddo WHERE entries->>'reference' = 'Observation/' || fddo.id)");
+			withCompWhereParameters.add("codings @> '{\"code\": \"jurisdiction\", \"system\": \""
+					+ MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
+			withCompWhereParameters.add(
+					"EXISTS (SELECT 1 FROM filtered_dd_observations fddo WHERE entries->>'reference' = 'Observation/' || fddo.id)");
 		}
 
 		if (theOrTypes != null) {
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "types", "comp.resource->'type'->'coding'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "types",
+					"comp.resource->'type'->'coding'");
 
 			String where = constructTypesWhereParameter(theOrTypes);
 			if (where != null && !where.isEmpty()) {
@@ -498,7 +517,8 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 		}
 
 		if (theTrackingNumber != null) {
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "extensions", "comp.resource->'extension'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "extensions",
+					"comp.resource->'extension'");
 
 			String where = "";
 			for (TokenParam trackingNumberToken : theTrackingNumber.getValuesAsQueryTokens()) {
@@ -535,7 +555,8 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 
 		// Manner of Death
 		if (theMannerOfDeath != null) {
-			// Manner of Death information is in the observation. So, set up the filtered observation.
+			// Manner of Death information is in the observation. So, set up the filtered
+			// observation.
 			String myStatement = "";
 			for (TokenParam tokenParam : theMannerOfDeath.getValuesAsQueryTokens()) {
 				String system = tokenParam.getSystem();
@@ -573,20 +594,25 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 					")");
 
 			// Now construct with statement for Composition.
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections", "comp.resource->'section'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings", "sections->'code'->'coding'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries", "sections->'entry'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections",
+					"comp.resource->'section'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings",
+					"sections->'code'->'coding'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries",
+					"sections->'entry'");
 
 			// We only want a section for cause-manner where we keep manner of death
 			// observation reference.
-			withCompWhereParameters.add("codings @> '{\"code\": \"cause-manner\", \"system\": \"" + MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
-			withCompWhereParameters.add("EXISTS (SELECT 1 FROM filtered_mod_observations fmodo WHERE entries->>'reference' = 'Observation/' || fmodo.id)");
+			withCompWhereParameters.add("codings @> '{\"code\": \"cause-manner\", \"system\": \""
+					+ MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
+			withCompWhereParameters.add(
+					"EXISTS (SELECT 1 FROM filtered_mod_observations fmodo WHERE entries->>'reference' = 'Observation/' || fmodo.id)");
 		}
-		
+
 		// Final SQL statement of Composition.
 		String finalCompositionQuery = "filtered_compositions AS (" +
-			"  SELECT DISTINCT comp.id, comp.resource, comp.resource->'subject'->>'reference' as subject_ref " +
-			"  FROM " + withCompFromStatement + " " + constructWhereStatement(withCompWhereParameters, null) + ")";
+				"  SELECT DISTINCT comp.id, comp.resource, comp.resource->'subject'->>'reference' as subject_ref " +
+				"  FROM " + withCompFromStatement + " " + constructWhereStatement(withCompWhereParameters, null) + ")";
 
 		withStatements.add(finalCompositionQuery);
 
@@ -596,7 +622,7 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 		String finalQueryStatement = "";
 		if (theIncludes != null && theIncludes.contains(new Include("Composition:subject"))) {
 			finalQueryStatement = " SELECT fc.resource as resource, p.resource as subject " +
-				"FROM filtered_compositions fc JOIN patient p ON fc.subject_ref = 'Patient/' || (p.resource->>'id')";
+					"FROM filtered_compositions fc JOIN patient p ON fc.subject_ref = 'Patient/' || (p.resource->>'id')";
 		} else {
 			finalQueryStatement = " SELECT fc.resource as resource FROM filtered_compositions fc";
 		}
@@ -608,12 +634,12 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 			finalQuery += withStatement + ", ";
 		}
 
-		finalCountQuery = finalCountQuery.substring(0, finalCountQuery.length()-2);
-		finalQuery = finalQuery.substring(0, finalQuery.length()-2);
+		finalCountQuery = finalCountQuery.substring(0, finalCountQuery.length() - 2);
+		finalQuery = finalQuery.substring(0, finalQuery.length() - 2);
 
 		finalCountQuery += finalQueryCountStatement;
 		finalQuery += finalQueryStatement;
-		
+
 		logger.debug("query count:" + finalQueryCountStatement + "\nquery:" + finalQueryStatement);
 
 		MyBundleProvider myBundleProvider = new MyBundleProvider(finalQuery, theIncludes, null);
@@ -901,15 +927,15 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 
 		// Set up join statements.
 		// if (thePatients != null) {
-		// 	// join patient and composition subject tables
-		// 	fromStatement += " join patient p on comp.resource->'subject'->>'reference' = concat('Patient/', p.resource->>'id')";
+		// // join patient and composition subject tables
+		// fromStatement += " join patient p on comp.resource->'subject'->>'reference' =
+		// concat('Patient/', p.resource->>'id')";
 		// }
 
 		List<String> withStatements = new ArrayList<String>();
 
 		List<String> withCompWhereParameters = new ArrayList<String>();
 		String withCompFromStatement = getTableName() + " comp ";
-
 
 		if (thePatients != null) {
 			String myFromStatement = "FROM patient p";
@@ -983,17 +1009,19 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 			myWhereStatement = myWhereStatement.substring(0, myWhereStatement.length() - 5);
 
 			withStatements.add("filtered_patients AS (" +
-				"    SELECT DISTINCT p.id " + //
+					"    SELECT DISTINCT p.id " + //
 					myFromStatement + " " +
 					myWhereStatement + ")");
-			
-			withCompWhereParameters.add("EXISTS ( SELECT 1 FROM filtered_patients fp WHERE comp.resource->'subject'->>'reference' = 'Patient/' || fp.id)");
+
+			withCompWhereParameters.add(
+					"EXISTS ( SELECT 1 FROM filtered_patients fp WHERE comp.resource->'subject'->>'reference' = 'Patient/' || fp.id)");
 		}
 
 		if (theTrackingNumber != null) {
 			// String myFromStatement = "FROM patient p";
 			// List<String> myWhereParameters = new ArrayList<String>();
-			withCompFromStatement = constructFromStatementPath(withCompFromStatement, "extensions", "comp.resource->'extension'");
+			withCompFromStatement = constructFromStatementPath(withCompFromStatement, "extensions",
+					"comp.resource->'extension'");
 
 			String wheres = null;
 			for (StringParam tokenParam : theTrackingNumber.getValuesAsQueryTokens()) {
@@ -1056,17 +1084,22 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 				}
 			}
 
-			withStatements.add("filtered_dl_locations AS (" + 
-					"    SELECT DISTINCT l.id" + 
-					"    FROM location l" + 
+			withStatements.add("filtered_dl_locations AS (" +
+					"    SELECT DISTINCT l.id" +
+					"    FROM location l" +
 					"    WHERE " + districtOrWhere + ")");
 
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections", "comp.resource->'section'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings", "sections->'code'->'coding'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries", "sections->'entry'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections",
+					"comp.resource->'section'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings",
+					"sections->'code'->'coding'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries",
+					"sections->'entry'");
 
-			withCompWhereParameters.add("codings @> '{\"code\": \"circumstances\", \"system\": \"" + MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
-			withCompWhereParameters.add("EXISTS (SELECT 1 FROM filtered_dl_locations fdll WHERE entries->>'reference' = 'Location/' || fdll.id)");
+			withCompWhereParameters.add("codings @> '{\"code\": \"circumstances\", \"system\": \""
+					+ MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
+			withCompWhereParameters.add(
+					"EXISTS (SELECT 1 FROM filtered_dl_locations fdll WHERE entries->>'reference' = 'Location/' || fdll.id)");
 		}
 
 		// Death Date Pronounced
@@ -1080,24 +1113,30 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 
 			// we want manner of death observation. So, check the code of Observations and
 			// choose one for manner of death.
-			withStatements.add("filtered_pdd_observations AS (" + 
-					"    SELECT DISTINCT o.id" + 
-					"    FROM observation o" + 
+			withStatements.add("filtered_pdd_observations AS (" +
+					"    SELECT DISTINCT o.id" +
+					"    FROM observation o" +
 					"         CROSS JOIN LATERAL jsonb_array_elements(o.resource->'component') component" +
 					"         CROSS JOIN LATERAL jsonb_array_elements(component->'code'->'coding') component_codings" +
-					"    WHERE EXISTS (" + 
-					"        SELECT 1" + 
-					"        FROM jsonb_array_elements(o.resource->'code'->'coding') c" + 
-					"        WHERE c @> '{\"system\": \"http://loinc.org\", \"code\": \"81956-5\"}'::jsonb" + 
-					"          ) AND (" + "component_codings @> '{\"system\": \"http://loinc.org\", \"code\": \"80616-6\"}'::jsonb" +
+					"    WHERE EXISTS (" +
+					"        SELECT 1" +
+					"        FROM jsonb_array_elements(o.resource->'code'->'coding') c" +
+					"        WHERE c @> '{\"system\": \"http://loinc.org\", \"code\": \"81956-5\"}'::jsonb" +
+					"          ) AND ("
+					+ "component_codings @> '{\"system\": \"http://loinc.org\", \"code\": \"80616-6\"}'::jsonb" +
 					"          } AND (" + myStatement + "))");
 
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections", "comp.resource->'section'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings", "sections->'code'->'coding'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries", "sections->'entry'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections",
+					"comp.resource->'section'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings",
+					"sections->'code'->'coding'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries",
+					"sections->'entry'");
 
-			withCompWhereParameters.add("codings @> '{\"code\": \"jurisdiction\", \"system\": \"" + MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
-			withCompWhereParameters.add("EXISTS (SELECT 1 FROM filtered_pdd_observations fddo WHERE entries->>'reference' = 'Observation/' || fddo.id)");
+			withCompWhereParameters.add("codings @> '{\"code\": \"jurisdiction\", \"system\": \""
+					+ MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
+			withCompWhereParameters.add(
+					"EXISTS (SELECT 1 FROM filtered_pdd_observations fddo WHERE entries->>'reference' = 'Observation/' || fddo.id)");
 		}
 
 		// Death Date
@@ -1106,7 +1145,7 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 
 			// where value of input dates.
 			for (DateParam dateParam : theDeathDate.getValuesAsQueryTokens()) {
-				myStatement +=(constructDateWhereParameter(dateParam, "o", "valueDateTime")) + " AND ";
+				myStatement += (constructDateWhereParameter(dateParam, "o", "valueDateTime")) + " AND ";
 			}
 			myStatement = myStatement.substring(0, myStatement.length() - 5);
 
@@ -1121,12 +1160,17 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 					"        WHERE c @> '{\"system\": \"http://loinc.org\", \"code\": \"81956-5\"}'::jsonb" + //
 					"    ) AND (" + myStatement + "))");
 
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections", "comp.resource->'section'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings", "sections->'code'->'coding'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries", "sections->'entry'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections",
+					"comp.resource->'section'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings",
+					"sections->'code'->'coding'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries",
+					"sections->'entry'");
 
-			withCompWhereParameters.add("codings @> '{\"code\": \"jurisdiction\", \"system\": \"" + MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
-			withCompWhereParameters.add("EXISTS (SELECT 1 FROM filtered_dd_observations fddo WHERE entries->>'reference' = 'Observation/' || fddo.id)");
+			withCompWhereParameters.add("codings @> '{\"code\": \"jurisdiction\", \"system\": \""
+					+ MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
+			withCompWhereParameters.add(
+					"EXISTS (SELECT 1 FROM filtered_dd_observations fddo WHERE entries->>'reference' = 'Observation/' || fddo.id)");
 		}
 
 		// Manner of Death
@@ -1176,20 +1220,25 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 					")");
 
 			// Now construct with statement for Composition.
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections", "comp.resource->'section'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings", "sections->'code'->'coding'");
-			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries", "sections->'entry'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "sections",
+					"comp.resource->'section'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "codings",
+					"sections->'code'->'coding'");
+			withCompFromStatement = constructCrossJoinLateralFromStatementPath(withCompFromStatement, "entries",
+					"sections->'entry'");
 
 			// We only want a section for cause-manner where we keep manner of death
 			// observation reference.
-			withCompWhereParameters.add("codings @> '{\"code\": \"cause-manner\", \"system\": \"" + MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
-			withCompWhereParameters.add("EXISTS (SELECT 1 FROM filtered_mod_observations fmodo WHERE entries->>'reference' = 'Observation/' || fmodo.id)");
+			withCompWhereParameters.add("codings @> '{\"code\": \"cause-manner\", \"system\": \""
+					+ MdiProfileUtil.CS_MDI_CODES + "\"}'::jsonb");
+			withCompWhereParameters.add(
+					"EXISTS (SELECT 1 FROM filtered_mod_observations fmodo WHERE entries->>'reference' = 'Observation/' || fmodo.id)");
 		}
 
 		// Final SQL statement of Composition.
 		String finalCompositionQuery = "filtered_compositions AS (" +
-			"  SELECT DISTINCT comp.id, comp.resource, comp.resource->'subject'->>'reference' as subject_ref " +
-			"  FROM " + withCompFromStatement + " " + constructWhereStatement(withCompWhereParameters, null) + ")";
+				"  SELECT DISTINCT comp.id, comp.resource, comp.resource->'subject'->>'reference' as subject_ref " +
+				"  FROM " + withCompFromStatement + " " + constructWhereStatement(withCompWhereParameters, null) + ")";
 
 		withStatements.add(finalCompositionQuery);
 
@@ -1204,12 +1253,12 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 			finalQuery += withStatement + ", ";
 		}
 
-		finalCountQuery = finalCountQuery.substring(0, finalCountQuery.length()-2);
-		finalQuery = finalQuery.substring(0, finalQuery.length()-2);
+		finalCountQuery = finalCountQuery.substring(0, finalCountQuery.length() - 2);
+		finalQuery = finalQuery.substring(0, finalQuery.length() - 2);
 
 		finalCountQuery += finalQueryCountStatement;
 		finalQuery += finalQueryStatement;
-		
+
 		logger.debug("query count:" + finalQueryCountStatement + "\nquery:" + finalQueryStatement);
 
 		MyDocumentBundle myDocumentBundleProvider = new MyDocumentBundle(finalQuery, theRequestDetails, null, null);
@@ -1250,7 +1299,8 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 			UrlType endpoint = new UrlType(OperationUtil.myHostUrl());
 			messageHeader = new MessageHeaderDCR();
 			MessageSourceComponent source = new MessageSourceComponent(endpoint);
-			CodeableConcept reasonCode = new CodeableConcept().addCoding(new Coding(CommonUtil.deathCertificateReviewValuesetURL, "CREM_C_REQ", "Cremation Clearance Request"));
+			CodeableConcept reasonCode = new CodeableConcept().addCoding(new Coding(
+					CommonUtil.deathCertificateReviewValuesetURL, "CREM_C_REQ", "Cremation Clearance Request"));
 			messageHeader.setSource(source);
 			messageHeader.setReason(reasonCode);
 			// messageHeader = new MessageHeader(MdiProfileUtil.DCR_REPORT_EVENT, source);
@@ -1266,7 +1316,8 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 		// Create a message bundle and add to messageheader to the entry
 		String messageHeaderLocalUrl = MessageHeaderResourceProvider.getType() + "/"
 				+ messageHeader.getIdElement().getIdPart();
-		BundleEntryComponent bundleEntryComponent = new BundleEntryComponent().setFullUrl(OperationUtil.myFullUri(messageHeaderLocalUrl))
+		BundleEntryComponent bundleEntryComponent = new BundleEntryComponent()
+				.setFullUrl(OperationUtil.myFullUri(messageHeaderLocalUrl))
 				.setResource(messageHeader);
 		retMessageBundle.addEntry(bundleEntryComponent);
 
@@ -1276,7 +1327,8 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 		// Add diagnosticreport to Bundle.entry
 		String dcrReportLocalUrl = BundleResourceProvider.getType() + "/"
 				+ compositionBundle.getIdElement().getIdPart();
-		bundleEntryComponent = new BundleEntryComponent().setFullUrl(OperationUtil.myFullUri(dcrReportLocalUrl)).setResource(compositionBundle);
+		bundleEntryComponent = new BundleEntryComponent().setFullUrl(OperationUtil.myFullUri(dcrReportLocalUrl))
+				.setResource(compositionBundle);
 		retMessageBundle.addEntry(bundleEntryComponent);
 
 		if (originalMessageBundle != null) {
@@ -1918,8 +1970,8 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 
 		Bundle retBundle = null;
 		// grab some from original bundle.
-
-		// lastly check if the original bundle had a signature.
+		// If we fine the original bundle, we use that in order to preserve the original
+		// bundle id and identifier.
 		Bundle origBundle = client.search().forResource(Bundle.class)
 				.where(Bundle.COMPOSITION.hasId(
 						new IdType(CompositionResourceProvider.getType(), composition.getIdElement().getIdPart())))
@@ -1933,62 +1985,43 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 
 		if (retBundle == null) {
 			retBundle = new Bundle();
-		}
+			// This is generate Document operation. Thus, type must be Document.
+			retBundle.setType(Bundle.BundleType.DOCUMENT);
 
-		// This is generate Document operation. Thus, type must be Document.
-		retBundle.setType(Bundle.BundleType.DOCUMENT);
+			if (!metaProfile.isEmpty()) {
+				Meta meta = retBundle.getMeta();
+				boolean addProfile = true;
+				for (CanonicalType profiles : meta.getProfile()) {
+					if (profiles.equals(metaProfile)) {
+						addProfile = false;
+						break;
+					}
+				}
 
-		if (!metaProfile.isEmpty()) {
-			Meta meta = retBundle.getMeta();
-			boolean addProfile = true;
-			for (CanonicalType profiles : meta.getProfile()) {
-				if (profiles.equals(metaProfile)) {
-					addProfile = false;
-					break;
+				if (addProfile) {
+					meta.addProfile(metaProfile);
+					retBundle.setMeta(meta);
 				}
 			}
 
-			if (addProfile) {
-				meta.addProfile(metaProfile);
-				retBundle.setMeta(meta);
-			}
 		}
 
+		// Instead of using the original entry, we composed the entry from the
+		// composition and its related resources. This is because the original entry may
+		// not have all the resources that are referenced in the composition.
 		retBundle.setEntry(bundleEntries);
-		if (retBundle.getId().isEmpty()) {
+		
+		if (retBundle.getId() == null || retBundle.getId().isEmpty()) {
 			retBundle.setId(UUID.randomUUID().toString());
 		}
 
-		Identifier bundleIdentifier = new Identifier();
-		List<Extension> trackingNumExts = composition
-				.getExtensionsByUrl("http://hl7.org/fhir/us/mdi/StructureDefinition/Extension-tracking-number");
-		for (Extension trackingNumExt : trackingNumExts) {
-			Identifier trackingNumIdentifier = (Identifier) trackingNumExt.getValue();
-			String code = trackingNumIdentifier.getType().getCodingFirstRep().getCode();
-			String system = StringUtils.defaultString(trackingNumIdentifier.getSystem());
-			String value = StringUtils.defaultString(trackingNumIdentifier.getValue());
-			if ("mdi-case-number".equals(code)) {
-				if (system == null || system.isBlank()) {
-					system = "urn:raven-fhir-server:document:mdi";
-				}
-				bundleIdentifier.setSystem(system);
-				bundleIdentifier.setValue(value);
-				break;
-			} else if ("edrs-file-number".equals(code)) {
-				if (system == null || system.isBlank()) {
-					system = "urn:raven-fhir-server:document:edrs";
-				}
-				bundleIdentifier.setSystem(system);
-				bundleIdentifier.setValue(value);
-			}
-		}
-
-		if (bundleIdentifier.isEmpty()) {
+		if (retBundle.getIdentifier().isEmpty()) {
+			Identifier bundleIdentifier = new Identifier();
 			bundleIdentifier.setSystem("urn:raven-fhir-server:document:autogenerated");
 			bundleIdentifier.setValue(UUID.randomUUID().toString());
-		}
 
-		retBundle.setIdentifier(bundleIdentifier);
+			retBundle.setIdentifier(bundleIdentifier);
+		}
 
 		retBundle.setTimestamp(new Date());
 
@@ -2109,7 +2142,7 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 
 					composition.addExtension(trackingNumberExt);
 
-					// The edrs-file-number does not exist in the update-mdi request bundle. 
+					// The edrs-file-number does not exist in the update-mdi request bundle.
 					// So, we write it into the bundle with the values in the Parameters.
 					identifierSystem = theTrackingNumbers.getSystem();
 					identifierValue = theTrackingNumbers.getValue();
@@ -2123,7 +2156,7 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 									.setText("tracking-number does not match with the Tracking Number in the bundle"));
 					throw new UnprocessableEntityException(FhirContext.forR4(), outcome);
 				}
-				
+
 				// Search the composition that has this tracking number.
 				Bundle compositionBundle;
 				if (identifierSystem != null && !identifierSystem.isEmpty()) {
@@ -2142,58 +2175,60 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 
 				if (compositionBundle.getTotal() == 0) {
 					outcome.addIssue().setSeverity(IssueSeverity.ERROR)
-							.setDetails((new CodeableConcept()).setText("MDI and EDRS Document for edrs-file-number (" + identifierSystem + "|"
-									+ identifierValue + ") could not be found"));
+							.setDetails((new CodeableConcept())
+									.setText("MDI and EDRS Document for edrs-file-number (" + identifierSystem + "|"
+											+ identifierValue + ") could not be found"));
 					throw new UnprocessableEntityException(FhirContext.forR4(), outcome);
 				}
 
-			// } else if ("DCR-DOCUMENT".equals(documentType)) {
-			// 	// get case number.
-			// 	for (Extension ext : composition.getExtension()) {
-			// 		if (ExtensionUtil.extTrackingNumberUrl.equals(ext.getUrl())) {
-			// 			Identifier trackingIdentifier = (Identifier) ext.getValue();
-			// 			CodeableConcept tType = trackingIdentifier.getType();
-			// 			if (tType != null && !tType.isEmpty()) {
-			// 				for (Coding code : tType.getCoding()) {
-			// 					if (ExtensionUtil.extTrackingNumberTypeSystem.equals(code.getSystem())
-			// 							&& ExtensionUtil.funeralHomeCaseNumber.getCode().equals(code.getCode())) {
-			// 						identifierSystem = trackingIdentifier.getSystem();
-			// 						identifierValue = trackingIdentifier.getValue();
-			// 					}
-			// 				}
-			// 			}
-			// 		}
-			// 	}
+				// } else if ("DCR-DOCUMENT".equals(documentType)) {
+				// // get case number.
+				// for (Extension ext : composition.getExtension()) {
+				// if (ExtensionUtil.extTrackingNumberUrl.equals(ext.getUrl())) {
+				// Identifier trackingIdentifier = (Identifier) ext.getValue();
+				// CodeableConcept tType = trackingIdentifier.getType();
+				// if (tType != null && !tType.isEmpty()) {
+				// for (Coding code : tType.getCoding()) {
+				// if (ExtensionUtil.extTrackingNumberTypeSystem.equals(code.getSystem())
+				// && ExtensionUtil.funeralHomeCaseNumber.getCode().equals(code.getCode())) {
+				// identifierSystem = trackingIdentifier.getSystem();
+				// identifierValue = trackingIdentifier.getValue();
+				// }
+				// }
+				// }
+				// }
+				// }
 
-			// 	if (identifierValue == null) {
-			// 		outcome.addIssue().setSeverity(IssueSeverity.ERROR)
-			// 				.setDetails((new CodeableConcept())
-			// 						.setText("Tracking number for Funeral Home not found in the bundle"));
-			// 		throw new UnprocessableEntityException(FhirContext.forR4(), outcome);
-			// 	}
+				// if (identifierValue == null) {
+				// outcome.addIssue().setSeverity(IssueSeverity.ERROR)
+				// .setDetails((new CodeableConcept())
+				// .setText("Tracking number for Funeral Home not found in the bundle"));
+				// throw new UnprocessableEntityException(FhirContext.forR4(), outcome);
+				// }
 
-			// 	// Search the composition that has this tracking number.
-			// 	Bundle compositionBundle;
-			// 	if (identifierSystem != null && !identifierSystem.isEmpty()) {
-			// 		compositionBundle = client.search().forResource(Composition.class)
-			// 				.and(CompositionResourceProvider.TRACKING_NUMBER
-			// 						.exactly()
-			// 						.systemAndCode(identifierSystem, identifierValue))
-			// 				.returnBundle(Bundle.class).execute();
-			// 	} else {
-			// 		compositionBundle = client.search().forResource(Composition.class)
-			// 				.and(CompositionResourceProvider.TRACKING_NUMBER
-			// 						.exactly()
-			// 						.code(identifierValue))
-			// 				.returnBundle(Bundle.class).execute();
-			// 	}
-			// 	BundleEntryComponent entry = compositionBundle.getEntryFirstRep();
-			// 	if (entry.isEmpty()) {
-			// 		outcome.addIssue().setSeverity(IssueSeverity.ERROR)
-			// 				.setDetails((new CodeableConcept()).setText("Funeral Home Case Number (" + identifierSystem
-			// 						+ "|" + identifierValue + ") is not found"));
-			// 		throw new UnprocessableEntityException(FhirContext.forR4(), outcome);
-			// 	}
+				// // Search the composition that has this tracking number.
+				// Bundle compositionBundle;
+				// if (identifierSystem != null && !identifierSystem.isEmpty()) {
+				// compositionBundle = client.search().forResource(Composition.class)
+				// .and(CompositionResourceProvider.TRACKING_NUMBER
+				// .exactly()
+				// .systemAndCode(identifierSystem, identifierValue))
+				// .returnBundle(Bundle.class).execute();
+				// } else {
+				// compositionBundle = client.search().forResource(Composition.class)
+				// .and(CompositionResourceProvider.TRACKING_NUMBER
+				// .exactly()
+				// .code(identifierValue))
+				// .returnBundle(Bundle.class).execute();
+				// }
+				// BundleEntryComponent entry = compositionBundle.getEntryFirstRep();
+				// if (entry.isEmpty()) {
+				// outcome.addIssue().setSeverity(IssueSeverity.ERROR)
+				// .setDetails((new CodeableConcept()).setText("Funeral Home Case Number (" +
+				// identifierSystem
+				// + "|" + identifierValue + ") is not found"));
+				// throw new UnprocessableEntityException(FhirContext.forR4(), outcome);
+				// }
 			} else {
 				outcome.addIssue().setSeverity(IssueSeverity.ERROR)
 						.setDetails((new CodeableConcept()).setText("Only MDI-and-EDRS document is supported."));
@@ -2219,7 +2254,8 @@ public class CompositionResourceProvider extends BaseResourceProvider {
 		warningParam.setName("warning");
 
 		outcome.addIssue().setSeverity(IssueSeverity.WARNING)
-			.setDetails((new CodeableConcept()).setText("This operation is for simple demonstration of update-mdi API. This just replaced entire existing document."));
+				.setDetails((new CodeableConcept()).setText(
+						"This operation is for simple demonstration of update-mdi API. This just replaced entire existing document."));
 
 		warningParam.setResource(outcome);
 		responseParameter.addParameter(warningParam);

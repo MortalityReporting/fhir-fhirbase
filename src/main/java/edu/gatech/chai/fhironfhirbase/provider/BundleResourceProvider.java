@@ -296,6 +296,8 @@ public class BundleResourceProvider extends BaseResourceProvider {
 				whereParameters.add(typeOr);
 				returnAll = false;
 			}
+		} else {
+			whereParameters.add("NOT (jsonb_exists(b.resource, '_type'))");
 		}
 
 		// Complete Query.
